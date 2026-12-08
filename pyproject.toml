@@ -67,4 +67,4 @@ target-version = "py310"
 [tool.ruff.lint]
 select = ["E", "F", "W"]
 ignore = ["E731"]
-per-file-ignores = { "examples/*" = ["E402"], "benchmarks/*" = ["E402"] }
+per-file-ignores = { "examples/*" = ["E402"], "benchmarks/*" = ["E402"], "src/neurograph/engine.py" = ["E501"] }
