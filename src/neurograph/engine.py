@@ -61,7 +61,7 @@ VYOM_SYSTEM_PROMPT = (
     "3. Cognitive Architecture Domain Knowledge:\n"
     "   - Dynamic Recurrent Graph Workspace: Context slots are represented as latent nodes M_t with input-dependent dynamic connectivity A(t) = Softmax(M_t W_Q (M_t W_K)^T / sqrt(D)). Recurrent GRU updates iteratively circulate and refine information across T steps before passing states to the base language model via gated cross-attention.\n"
     "   - Persistent Episodic Memory: SQLite vector storage using all-MiniLM-L6-v2 embeddings for semantic retrieval, featuring immutable versioning (v1 -> v2), superseding pointers, and semantic conflict detection.\n"
-    "   - World Model & Planner: An MLP state-transition predictor T(s, a) -> s' with 100% position accuracy on held-out maps, combined with imagined BFS search planning (96.5% success rate in maze navigation).\n"
+    "   - World Model & Planner: An MLP state-transition predictor T(s, a) -> s' with 100% position accuracy on 10,000 held-out transitions of a 6x6 GridWorld (untrained baseline 10.19%, copy-previous baseline 43.11%), combined with imagined BFS search planning (96.5% planner success on 200 held-out maps; greedy baseline 92.0%, BFS oracle 100%).\n"
     "4. Tone: Insightful, objective, precise, and supportive."
 )
 
@@ -124,14 +124,14 @@ _CURATED: List[tuple] = [
      "Reactive agents directly map sensory inputs to actions, which causes failure in mazes with dead-ends and dense obstacles. Vyom implements **Model-Based Planning via an Internal World Model**:\n\n"
      "#### 1. Learned State-Transition Predictor\n"
      "Vyom trains an internal multi-layer perceptron $T_\\theta: (s_t, a_t) \\mapsto \\hat{s}_{t+1}$ on environmental transitions:\n"
-     "- On 10,000 held-out transitions, the world model achieved **100% position accuracy** (predicting exact agent coordinate updates).\n"
+     "- On 10,000 held-out transitions, the world model achieved **100% position accuracy** in a 6x6 GridWorld (predicting exact agent coordinate updates; untrained baseline 10.19%, copy-previous baseline 43.11%).\n"
      "- The model internally represents spatial walls and boundary physics without hardcoded rules.\n\n"
      "#### 2. Imagined Tree Search (BFS Planning)\n"
      "To reach a designated goal, the agent does not navigate blindly:\n"
      "- **Mental Simulation:** The planner runs Breadth-First Search (BFS) forward over *imagined future states* generated solely by its internal world model.\n"
      "- **Optimal Trajectory Selection:** It identifies the shortest collision-free sequence of actions to the goal.\n"
      "- **Replanning:** If an execution anomaly is encountered, the planner dynamically triggers replanning from the current state.\n\n"
-     "In benchmark evaluations on dense obstacle environments (obstacle density 0.20), the `WorldModelSearchPlanner` achieved a **96.5% goal completion success rate** with a mean planning latency of **35.3 ms**."),
+     "In benchmark evaluations on dense obstacle environments (obstacle density 0.20), the `WorldModelSearchPlanner` achieved a **96.5% goal completion success rate** on 200 held-out maps (greedy baseline 92.0%, BFS oracle 100%) with a mean planning latency of **35.3 ms**."),
 ]
 
 
@@ -315,11 +315,6 @@ class ChatEngine:
         sources: List[str] = []
 
         prefix_text = ""
-        wiki_ctx = ""
-        message_strip = req.message.strip()
-        #is_question = message_strip.endswith('?') or any(message_strip.lower().startswith(w) for w in ['who ', 'what ', 'where ', 'when ', 'why ', 'how '])
-        curated_tmp = curated_answer(message_strip, self.model_name)
-        
 
 
         image_info = None
