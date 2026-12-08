@@ -24,7 +24,7 @@
 Standard Large Language Models generate tokens sequentially via static autoregression over a fixed context window. Vyom augments a local causal language model with:
 1. **Dynamic Recurrent Graph Workspace:** A global latent chalkboard that iteratively passes relational messages across concept slots before modulating generation.
 2. **Persistent Episodic Memory:** An immutable, version-controlled SQLite vector memory subsystem featuring conflict detection and superseding pointers.
-3. **Predictive World Model & Planner:** A neural state-transition predictor achieving **100% position accuracy** on held-out environments, coupled with an imagined Breadth-First Tree Search (BFS) planner achieving **96.5% navigation success**.
+3. **Predictive World Model & Planner:** A neural state-transition predictor that predicts the next grid position correctly in all 10,000 transitions from held-out 6×6 GridWorld maps (a simple synthetic task; see [Benchmarks](#4-empirical-benchmarks--scientific-validation) for data, split and baselines), coupled with an imagined Breadth-First Tree Search (BFS) planner reaching **96.5% navigation success** on 200 held-out maps.
 4. **Hardware-Optimized Local Inference:** Dynamic INT8 CPU quantization delivering **18+ tokens/second** and **~200 ms initial latency** on standard consumer CPUs without requiring external cloud APIs or high-end GPUs.
 
 ---
@@ -149,7 +149,7 @@ flowchart TD
     subgraph MentalSimulation["Mental Simulation (Internal World Model)"]
         InitQueue --> PopNode["Pop Candidate State s"]
         PopNode --> ExpandActions["Branch Actions: UP, DOWN, LEFT, RIGHT, STAY"]
-        ExpandActions --> Predictor["Learned WorldStatePredictor\ns_next = T_θ(s, a)\n(100% position accuracy)"]
+        ExpandActions --> Predictor["Learned WorldStatePredictor\ns_next = T_θ(s, a)\n(position accuracy on held-out 6×6 GridWorld maps: see Benchmarks)"]
         Predictor --> CheckObstacle["Collision & Boundary Check\n(Imagined Environment)"]
         CheckObstacle -->|"Safe Step"| PushQueue["Enqueue s_next with Path History"]
         CheckObstacle -->|"Collision / Invalid"| PruneBranch["Prune Branch"]
@@ -176,7 +176,7 @@ flowchart TD
 | **Relational Topology** | Dense, static all-to-all attention matrix | Input-dependent sparse/dynamic graph adjacency $A(t)$ |
 | **Base Weight Safety** | Fine-tuning risks catastrophic forgetting | Zero-initialized Gated Cross-Attention ($\alpha=0$ exactly preserves base model) |
 | **Cross-Session Memory** | None (forgotten after session closure) | SQLite vector store with immutable versioning, audit trails & conflict detection |
-| **Planning & Navigation** | Purely reactive next-token prediction | Internal World Model state prediction ($100\%$ accuracy) with imagined BFS search |
+| **Planning & Navigation** | Purely reactive next-token prediction | Internal world-model state prediction (exact next position on held-out synthetic GridWorld maps) with imagined BFS search |
 | **Compute Adaptability** | Constant compute per token regardless of difficulty | **Adaptive Mode:** halts recurrent workspace when state change $< 5\%$ |
 
 ---
@@ -186,8 +186,8 @@ flowchart TD
 All benchmarks evaluated locally on Windows 10, Python 3.11.9, Intel 16-Core CPU, 16.4 GB RAM:
 
 ### A. World Model & Navigation Accuracy
-- **Held-Out Transition Accuracy:** The neural `WorldStatePredictor` achieved **100.0% test coordinate accuracy** on 10,000 held-out state-action transitions (untrained baseline: 10.19%).
-- **Planning Success Rate:** In dense maze environments (obstacle density 0.20), the `WorldModelSearchPlanner` achieved a **96.5% goal completion rate** with a mean planning latency of **35.3 ms**.
+- **Held-Out Transition Accuracy:** The neural `WorldStatePredictor` predicted the next (row, col) position correctly for **100.0%** of 10,000 held-out transitions (3 training seeds, all 100.0%). Data and split: synthetic 6×6 GridWorld, obstacle density 0.2, random-walk transitions; 20,000 training transitions from maps 0–199 and 10,000 test transitions from maps 1000–1099 (no map overlap). Baselines on the same test set: untrained model 10.19%, copy-previous-state 43.11%. The task is deterministic and small, so this shows the model learned the grid dynamics, not general real-world prediction. Raw results: `benchmarks/results/world_model.json`.
+- **Planning Success Rate:** On 200 held-out maps (seeds 1000–1199, obstacle density 0.20, 30-step limit), the `WorldModelSearchPlanner` reached the goal on **96.5%** of maps with a mean planning latency of **35.3 ms**. For comparison on the same maps: a greedy Manhattan planner with local sensors 92.0%, and BFS with full map access (oracle) 100%. Raw results: `benchmarks/results/planning.json`.
 
 ### B. Language Model Generation & Quantization
 - **Inference Throughput:** Dynamic INT8 quantization accelerated token generation from `7.40 tok/s` to **`18.12 tokens/second`** (**2.45x speedup**).
