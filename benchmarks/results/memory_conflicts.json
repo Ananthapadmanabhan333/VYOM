@@ -1,0 +1,18 @@
+{
+  "first": {
+    "clashes": 8,
+    "agreements": 6,
+    "old_found": 3,
+    "old_false": 6,
+    "new_found": 3,
+    "new_false": 0
+  },
+  "fresh": {
+    "clashes": 10,
+    "agreements": 10,
+    "old_found": 5,
+    "old_false": 8,
+    "new_found": 6,
+    "new_false": 2
+  }
+}

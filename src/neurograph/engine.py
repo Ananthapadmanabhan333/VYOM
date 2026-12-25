@@ -117,7 +117,7 @@ _CURATED: List[tuple] = [
      "- **Version Increment:** The system does not destructively overwrite data. Instead, it creates an updated record with an incremented version number ($v1 \\rightarrow v2 \\rightarrow v3$) and timestamp.\n"
      "- **Superseding Linkage:** The older record is marked with `superseded_by: <new_id>`, preserving an immutable audit trail and historical provenance.\n\n"
      "#### 3. Conflict Detection & User Governance\n"
-     "- **Conflict Flagging:** If incoming information semantically contradicts an existing active record, the system assigns a `possible_conflict_with` tag for explicit user inspection.\n"
+     "- **Conflict Flagging:** If a similar active record differs in negation, a number or date, word order or one value, the system assigns a `possible_conflict_with` tag for explicit user inspection.\n"
      "- **Full User Ownership:** Memory is disabled by default and requires user consent. Users can search, edit, inspect provenance, and permanently delete individual records or wipe the entire store at any time."),
     (re.compile(r"model-based.*planning|rollout.*planning.*obstacles|world.*model.*gridworld", re.I),
      "### Model-Based Planning & World Model Navigation\n\n"

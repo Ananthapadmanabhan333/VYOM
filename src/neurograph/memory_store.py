@@ -9,8 +9,8 @@ Design rules (see docs/ARCHITECTURE.md, "Persistent memory"):
 * Users can list, edit, delete, wipe, and disable memory. When disabled, nothing is
   retrieved or injected into chats.
 * Conflicts: writing a memory whose ``key`` matches an active memory supersedes the old
-  one (kept for audit, versioned). Un-keyed memories that are highly similar to an
-  existing one are stored but flagged with ``possible_conflict_with`` for the user.
+  one (kept for audit, versioned). Un-keyed memories that may contradict an existing
+  one (see ``memory_conflicts.py``) are stored but flagged with ``possible_conflict_with``.
 
 Embeddings: ``sentence-transformers/all-MiniLM-L6-v2`` (Apache-2.0) when it is already
 present in the local Hugging Face cache, otherwise a deterministic hashed
@@ -31,6 +31,8 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 import numpy as np
+
+from neurograph.memory_conflicts import find_conflict
 
 _TOKEN_RE = re.compile(r"[a-z0-9]+")
 MAX_CONTENT_CHARS = 2000
@@ -207,7 +209,6 @@ class MemoryStore:
         key: Optional[str] = None,
         source: str = "user_explicit",
         conversation_id: Optional[str] = None,
-        conflict_threshold: float = 0.85,
     ) -> Dict[str, Any]:
         content, key = self._clean(content, key)
         vec = self._embed(content if key is None else f"{key}: {content}")
@@ -223,7 +224,7 @@ class MemoryStore:
                     version = max(version, r["version"] + 1)
                 elif key is None:
                     sim = float(np.dot(vec, self._vec(r)))
-                    if sim >= conflict_threshold:
+                    if find_conflict(r["content"], content, sim, self.embedder):
                         conflicts.append(r["id"])
             for sid in superseded:
                 self._conn.execute("UPDATE memories SET superseded_by=? WHERE id=?", (new_id, sid))

@@ -123,7 +123,7 @@ stateDiagram-v2
 
     state ConflictSearch {
         ExactKeyMatch: Key exists in store
-        SemanticConflict: Cosine score > 0.82 under different key
+        SemanticConflict: Similar fact that differs in negation, number, date, order or value
         NoConflict: Unique concept
     }
 
@@ -204,6 +204,14 @@ Qwen2.5-0.5B-Instruct on 8 CPU threads. Perplexity is on the first 128 tokens of
 
 ### C. Persistent Episodic Memory
 - **Retrieval Precision:** Evaluated on 30 paraphrased semantic recall queries using `all-MiniLM-L6-v2`, achieving **96.67% Top-1** and **100.0% Top-3** accuracy.
+- **Conflict Detection:** similar facts are flagged only if they differ in negation, a number or date, word order, or one swapped value. On 34 hand-written pairs:
+
+  | | Similarity alone (until 26 December 2026) | Current check |
+  | :--- | :--- | :--- |
+  | Agreeing facts flagged by mistake | 14 of 16 | **2 of 16** |
+  | Real contradictions found | 8 of 18 | 9 of 18 |
+
+  It still misses contradictions that need world knowledge ("I am vegetarian" / "I eat chicken every day"); those need a trained entailment model. The date rule was added after seeing the second set of pairs, before which the result was 8 of 18. Reproduce with `python benchmarks/memory_conflicts.py`.
 - **Privacy Isolation:** Verified zero cross-tenant contamination across distinct user IDs.
 
 ---

@@ -1,0 +1,20 @@
+{"note": "Hand-written pairs. 'first' is the set used to find the problem. 'fresh' was written before the fix and never used to tune it. clash: true means the second statement contradicts or replaces the first.",
+"first": [
+["I am vegetarian", "I eat chicken every day", true], ["I live in Trivandrum", "I moved to Bengaluru last month", true],
+["My flight leaves on 3 March", "My flight leaves on 5 March", true], ["I am allergic to peanuts", "I am not allergic to peanuts", true],
+["I work as a data engineer", "I quit my job and I'm studying again", true], ["My manager's name is Priya", "Arjun is my new boss", true],
+["I prefer tea over coffee", "I prefer coffee over tea", true], ["I have two cats", "I don't have any pets", true],
+["My sister lives in Toronto", "My sister lives in Toronto, Canada", false], ["I am learning Japanese", "I'm currently learning Japanese", false],
+["My bank is HDFC", "My bank is HDFC Bank", false], ["I drink oat milk", "I usually drink oat milk", false],
+["I am afraid of heights", "I'm scared of heights", false], ["My favourite film is Interstellar", "Interstellar is my favourite film", false]],
+"fresh": [
+["My meeting is at 10 am", "My meeting is at 11 am", true], ["I can swim", "I can't swim", true],
+["My favourite colour is blue", "My favourite colour is green", true], ["I have 2 children", "I have 3 children", true],
+["My exam is on Monday", "My exam is on Friday", true], ["I take the train before breakfast", "I take breakfast before the train", true],
+["I like spicy food", "I never eat spicy food", true], ["My phone is a Pixel", "I switched to an iPhone", true],
+["I am single", "My wife works at a bank", true], ["I don't drink alcohol", "I had a few beers last night", true],
+["My meeting is at 10 am", "The meeting is at 10 am", false], ["I can swim", "I can swim well", false],
+["My favourite colour is blue", "Blue is my favourite colour", false], ["I have 2 children", "I have two children", false],
+["My exam is on Monday", "My exam is on Monday morning", false], ["My car is quick", "My car is fast", false],
+["I like spicy food", "I really like spicy food", false], ["My phone is a Pixel", "My phone is a Google Pixel", false],
+["I live in Kochi", "My brother lives in Delhi", false], ["I enjoy hiking", "I enjoy reading", false]]}

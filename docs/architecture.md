@@ -119,7 +119,8 @@ accurate self-descriptions the small base model cannot produce), or `image_metad
 * Per-user isolation on every query; optional bearer-token auth maps tokens to users.
 * Provenance (`source`, `conversation_id`), `created_at`, `updated_at`, `version`.
 * Conflicts: same `key` ⇒ the old record is superseded (kept, versioned); un-keyed records
-  with cosine ≥ 0.85 to an existing one are flagged `possible_conflict_with`.
+  that are similar to an existing one and differ in negation, a number or date, order or
+  value are flagged `possible_conflict_with` (`memory_conflicts.py`).
 * Inspect / edit / delete / wipe / disable via API and UI. Disabled ⇒ nothing retrieved.
 * Embeddings: all-MiniLM-L6-v2 from the local HF cache if present, else a hashed
   bag-of-words fallback. Retrieved memories (score ≥ 0.35, top 3) are prepended to the

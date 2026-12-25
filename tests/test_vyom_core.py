@@ -28,7 +28,9 @@ def test_memory_store_isolation_and_retrieval():
 def test_memory_conflict_flagging_and_disable():
     s = _store()
     a = s.add("u", "My cat is named Luna")
-    b = s.add("u", "My cat is named Luna!")
+    same = s.add("u", "My cat is named Luna!")
+    assert same["possible_conflict_with"] == []
+    b = s.add("u", "My cat is not named Luna")
     assert a["id"] in b["possible_conflict_with"]
     s.set_enabled("u", False)
     assert s.search("u", "cat name") == []
