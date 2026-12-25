@@ -1,0 +1,24 @@
+{
+  "model": "Qwen/Qwen2.5-0.5B-Instruct",
+  "texts": 15,
+  "new_tokens": 48,
+  "threads": 8,
+  "torch": "2.12.1+cpu",
+  "settings": {
+    "float32": {
+      "perplexity": 37.3,
+      "tokens_per_s_median": 8.0,
+      "sample": "A rainbow is formed when light from the sun passes through water droplets in the atmosphere and reflects off them. Here's a step-by-step explanation of how it works:\n\n1. **Sunlight Reflection**: The sunlight enters Earth's atmosphere at"
+    },
+    "int8_all": {
+      "perplexity": 243.3,
+      "tokens_per_s_median": 20.1,
+      "sample": "To explain how a rainbow forms, we need to consider the process of light reflection and refraction in water. When sunlight enters water from space, it bounces off the water molecules and returns to the observer as a visible light band called a"
+    },
+    "int8_shipped": {
+      "perplexity": 46.5,
+      "tokens_per_s_median": 10.4,
+      "sample": "The formation of a rainbow is due to the dispersion and reflection of light in water droplets. Here's a step-by-step explanation:\n\n1. **Light Reflection**: When sunlight enters water droplets, it reflects off the surface of the water"
+    }
+  }
+}

@@ -22,6 +22,21 @@ from neurograph.cognitive_workspace import DynamicCognitiveWorkspace
 from neurograph.memory import EpisodicMemory
 from neurograph.world_model import WorldStatePredictor
 
+# Kept in float32. Compressing the MLP `down_proj` layers of Qwen2.5-0.5B-Instruct raised its
+# perplexity about sevenfold (see benchmarks/quantization_quality.py). `lm_head` shares its
+# weights with the input embedding.
+INT8_SKIP_SUFFIXES = ("down_proj", "lm_head")
+
+
+def quantize_base_lm(model: nn.Module) -> nn.Module:
+    """Dynamic INT8 (per-channel) for linear layers, except INT8_SKIP_SUFFIXES."""
+    spec = {
+        name: torch.ao.quantization.per_channel_dynamic_qconfig
+        for name, module in model.named_modules()
+        if isinstance(module, nn.Linear) and not name.endswith(INT8_SKIP_SUFFIXES)
+    }
+    return torch.ao.quantization.quantize_dynamic(model, spec, dtype=torch.qint8) if spec else model
+
 
 class LoRALinear(nn.Module):
     """Built-in lightweight LoRA adapter for linear layers."""
@@ -283,9 +298,7 @@ class NeuroGraphModel(nn.Module):
                 self.lm_backend = "huggingface"
                 if os.environ.get("VYOM_INT8_QUANT", "1") == "1" and not config.lm.use_lora:
                     try:
-                        self.base_lm = torch.quantization.quantize_dynamic(
-                            self.base_lm, {torch.nn.Linear}, dtype=torch.qint8
-                        )
+                        self.base_lm = quantize_base_lm(self.base_lm)
                     except Exception:
                         pass
             except Exception as exc:

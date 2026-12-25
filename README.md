@@ -25,7 +25,7 @@ Standard Large Language Models generate tokens sequentially via static autoregre
 1. **Dynamic Recurrent Graph Workspace:** A global latent chalkboard that iteratively passes relational messages across concept slots before modulating generation.
 2. **Persistent Episodic Memory:** An immutable, version-controlled SQLite vector memory subsystem featuring conflict detection and superseding pointers.
 3. **Predictive World Model & Planner:** A neural state-transition predictor that predicts the next grid position correctly in all 10,000 transitions from held-out 6×6 GridWorld maps (a simple synthetic task; see [Benchmarks](#4-empirical-benchmarks--scientific-validation) for data, split and baselines), coupled with an imagined Breadth-First Tree Search (BFS) planner reaching **96.5% navigation success** on 200 held-out maps.
-4. **Hardware-Optimized Local Inference:** Dynamic INT8 CPU quantization delivering **18+ tokens/second** and **~200 ms initial latency** on standard consumer CPUs without requiring external cloud APIs or high-end GPUs.
+4. **Local CPU Inference:** Selective INT8 quantization, measured at **10.4 tokens/second** against 8.0 uncompressed, with the quality cost reported in [Benchmarks](#4-empirical-benchmarks--scientific-validation). No cloud API or GPU needed.
 
 ---
 
@@ -112,6 +112,95 @@ flowchart LR
 ```
 
 ---
+
+### C. Persistent Episodic Memory & Conflict Versioning
+
+```mermaid
+stateDiagram-v2
+    [*] --> NewMemoryRequest: User submits fact or chat save
+    NewMemoryRequest --> DenseEmbedding: Encode text via all-MiniLM-L6-v2 (384-d)
+    DenseEmbedding --> ConflictSearch: Query SQLite vector space (Cosine similarity)
+
+    state ConflictSearch {
+        ExactKeyMatch: Key exists in store
+        SemanticConflict: Cosine score > 0.82 under different key
+        NoConflict: Unique concept
+    }
+
+    ExactKeyMatch --> CreateNewVersion: Increment version (v_N+1)
+    CreateNewVersion --> LinkSuperseded: Set superseded_by pointer on v_N
+    SemanticConflict --> FlagConflict: Set possible_conflict_with flag
+    NoConflict --> InsertNewRecord: Store v1 with ISO timestamp
+
+    LinkSuperseded --> ActiveStore: Write to data/vyom.db
+    FlagConflict --> ActiveStore
+    InsertNewRecord --> ActiveStore
+    ActiveStore --> [*]
+```
+
+---
+
+### D. Model-Based Planning & Imagined Rollout Search
+
+```mermaid
+flowchart TD
+    Start["Start State (r, c) & Goal (gr, gc)"] --> InitQueue["Initialize BFS Tree Queue with Start Node"]
+    
+    subgraph MentalSimulation["Mental Simulation (Internal World Model)"]
+        InitQueue --> PopNode["Pop Candidate State s"]
+        PopNode --> ExpandActions["Branch Actions: UP, DOWN, LEFT, RIGHT, STAY"]
+        ExpandActions --> Predictor["Learned WorldStatePredictor\ns_next = T_θ(s, a)\n(position accuracy on held-out 6×6 GridWorld maps: see Benchmarks)"]
+        Predictor --> CheckObstacle["Collision & Boundary Check\n(Imagined Environment)"]
+        CheckObstacle -->|"Safe Step"| PushQueue["Enqueue s_next with Path History"]
+        CheckObstacle -->|"Collision / Invalid"| PruneBranch["Prune Branch"]
+    end
+
+    PushQueue --> CheckGoal{"s_next == Goal?"}
+    CheckGoal -->|"No & Queue Not Empty"| PopNode
+    CheckGoal -->|"Yes"| ExtractTrajectory["Extract Optimal Path & Action Sequence"]
+    ExtractTrajectory --> ExecuteAction["Execute Step in GridWorld"]
+    ExecuteAction --> AnomalyCheck{"Observed == Imagined?"}
+    AnomalyCheck -->|"Match"| ContinuePath["Continue Trajectory"]
+    AnomalyCheck -->|"Unexpected Obstacle"| Replan["Trigger Dynamic Replanning from Current State"]
+    Replan --> InitQueue
+```
+
+---
+
+## 3. Key Distinctions from Ordinary Transformers
+
+| Feature | Standard Transformer LLMs | Vyom Cognitive Architecture |
+| :--- | :--- | :--- |
+| **Computation Model** | Fixed forward-pass autoregression ($T=1$) | Multi-step recurrent state evolution ($T \ge 1$, configurable) |
+| **Working Memory** | Ephemeral, token-bound attention window | Persistent latent slots $M_t$ acting as a dynamic cognitive chalkboard |
+| **Relational Topology** | Dense, static all-to-all attention matrix | Input-dependent sparse/dynamic graph adjacency $A(t)$ |
+| **Base Weight Safety** | Fine-tuning risks catastrophic forgetting | Zero-initialized Gated Cross-Attention ($\alpha=0$ exactly preserves base model) |
+| **Cross-Session Memory** | None (forgotten after session closure) | SQLite vector store with immutable versioning, audit trails & conflict detection |
+| **Planning & Navigation** | Purely reactive next-token prediction | Internal world-model state prediction (exact next position on held-out synthetic GridWorld maps) with imagined BFS search |
+| **Compute Adaptability** | Constant compute per token regardless of difficulty | **Adaptive Mode:** halts recurrent workspace when state change $< 5\%$ |
+
+---
+
+## 4. Empirical Benchmarks & Scientific Validation
+
+All benchmarks evaluated locally on Windows 10, Python 3.11.9, Intel 16-Core CPU, 16.4 GB RAM:
+
+### A. World Model & Navigation Accuracy
+- **Held-Out Transition Accuracy:** The neural `WorldStatePredictor` predicted the next (row, col) position correctly for **100.0%** of 10,000 held-out transitions (3 training seeds, all 100.0%). Data and split: synthetic 6×6 GridWorld, obstacle density 0.2, random-walk transitions; 20,000 training transitions from maps 0–199 and 10,000 test transitions from maps 1000–1099 (no map overlap). Baselines on the same test set: untrained model 10.19%, copy-previous-state 43.11%. The task is deterministic and small, so this shows the model learned the grid dynamics, not general real-world prediction. Raw results: `benchmarks/results/world_model.json`.
+- **Planning Success Rate:** On 200 held-out maps (seeds 1000–1199, obstacle density 0.20, 30-step limit), the `WorldModelSearchPlanner` reached the goal on **96.5%** of maps with a mean planning latency of **35.3 ms**. For comparison on the same maps: a greedy Manhattan planner with local sensors 92.0%, and BFS with full map access (oracle) 100%. Raw results: `benchmarks/results/planning.json`.
+
+### B. Language Model Generation & Quantization
+Qwen2.5-0.5B-Instruct on 8 CPU threads. Perplexity is on the first 128 tokens of 15 random IMDB test reviews (lower is better); speed is the median of three 48-token greedy generations.
+
+| Setting | Perplexity | Tokens/second |
+| :--- | :--- | :--- |
+| Uncompressed (float32) | 37.3 | 8.0 |
+| INT8 on every linear layer (default until 26 December 2026) | 243.3 | 20.1 |
+| **INT8 except `down_proj` and `lm_head` (current default)** | **46.5** | **10.4** |
+
+- **Correction:** earlier versions reported only the speedup of full INT8. It cost far more quality than it was worth, almost all of it from the `down_proj` layers. Set `VYOM_INT8_QUANT=0` for uncompressed output.
+- **Adapter check:** with its gate at zero, the adapter leaves perplexity unchanged. An earlier figure for this check (`13860.2`) came from DialoGPT-small, a chat model, scored on film reviews. It shows the two conditions match, not that the language model is good.
+- **Limits:** a small sample on one machine. Reproduce with `python benchmarks/quantization_quality.py float32|int8_all|int8_shipped`; raw results in `benchmarks/results/quantization.json`.
 
 ### C. Persistent Episodic Memory & Conflict Versioning
 
